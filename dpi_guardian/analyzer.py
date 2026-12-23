@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from scapy.all import IP, TCP, UDP, ICMP, DNS, DNSQR, rdpcap
+from scapy.all import DNS, IP, ICMP, TCP, UDP, rdpcap
 
 
 @dataclass
@@ -31,14 +31,13 @@ def analyse_packets(packets: list[Any], source_file: str = "<memory>") -> Captur
 
     for packet in packets:
         total_bytes += len(packet)
-
         if IP not in packet:
             protocols["non-ip"] += 1
             continue
 
-        ip = packet[IP]
-        sources[ip.src] += 1
-        destinations[ip.dst] += 1
+        ip_packet = packet[IP]
+        sources[ip_packet.src] += 1
+        destinations[ip_packet.dst] += 1
 
         if TCP in packet:
             protocols["tcp"] += 1
@@ -52,12 +51,10 @@ def analyse_packets(packets: list[Any], source_file: str = "<memory>") -> Captur
             protocols["other-ip"] += 1
 
         if DNS in packet and packet[DNS].qd is not None:
-            query = packet[DNS].qd
-            if DNSQR in query:
-                name = query[DNSQR].qname
-                if isinstance(name, bytes):
-                    name = name.decode("utf-8", errors="replace")
-                dns_names[str(name).rstrip(".")] += 1
+            name = packet[DNS].qd.qname
+            if isinstance(name, bytes):
+                name = name.decode("utf-8", errors="replace")
+            dns_names[str(name).rstrip(".")] += 1
 
     def top(counter: Counter, key: str, limit: int = 10) -> list[dict[str, Any]]:
         return [{key: name, "packets": count} for name, count in counter.most_common(limit)]
